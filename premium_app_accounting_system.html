@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>App Premium — ระบบบันทึกรายรับรายวัน</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --bg2: #18181f;
+    --bg3: #22222c;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0f0f5;
+    --text2: #9999aa;
+    --text3: #6666777;
+    --green: #00e676;
+    --green2: #00c853;
+    --green-dim: rgba(0,230,118,0.12);
+    --red: #ff5252;
+    --red-dim: rgba(255,82,82,0.12);
+    --amber: #ffab40;
+    --amber-dim: rgba(255,171,64,0.12);
+    --blue: #448aff;
+    --blue-dim: rgba(68,138,255,0.12);
+    --purple: #e040fb;
+    --purple-dim: rgba(224,64,251,0.12);
+    --teal: #1de9b6;
+    --teal-dim: rgba(29,233,182,0.12);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font: 'Sarabun', 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; min-height: 100vh; }
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); padding: 1.5rem 0; display: flex; flex-direction: column; position: fixed; height: 100vh; z-index: 100; }
+  .main { margin-left: 220px; flex: 1; padding: 2rem; }
+
+  /* Sidebar */
+  .logo { padding: 0 1.5rem 1.5rem; border-bottom: 1px solid var(--border); }
+  .logo-title { font-size: 16px; font-weight: 700; color: var(--green); letter-spacing: 0.5px; }
+  .logo-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .nav { padding: 1rem 0; flex: 1; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 1.5rem; cursor: pointer; color: var(--text2); font-size: 13px; transition: all 0.2s; border-left: 3px solid transparent; }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: var(--green-dim); color: var(--green); border-left-color: var(--green); }
+  .nav-icon { font-size: 16px; width: 18px; text-align: center; }
+
+  /* Pages */
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-title { font-size: 22px; font-weight: 700; margin-bottom: 1.5rem; color: var(--text); }
+  .page-title span { color: var(--green); }
+
+  /* Metric cards */
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .metric-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; position: relative; overflow: hidden; }
+  .metric-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .metric-card.green::before { background: var(--green); }
+  .metric-card.blue::before { background: var(--blue); }
+  .metric-card.amber::before { background: var(--amber); }
+  .metric-card.purple::before { background: var(--purple); }
+  .metric-card.red::before { background: var(--red); }
+  .metric-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .metric-value { font-size: 24px; font-weight: 700; }
+  .metric-value.green { color: var(--green); }
+  .metric-value.blue { color: var(--blue); }
+  .metric-value.amber { color: var(--amber); }
+  .metric-value.purple { color: var(--purple); }
+  .metric-value.red { color: var(--red); }
+  .metric-sub { font-size: 11px; color: var(--text2); margin-top: 4px; }
+  .metric-badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; margin-top: 6px; }
+  .metric-badge.up { background: var(--green-dim); color: var(--green); }
+  .metric-badge.down { background: var(--red-dim); color: var(--red); }
+
+  /* Chart sections */
+  .chart-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  .chart-box { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .chart-wrap { position: relative; }
+
+  /* Table */
+  .table-box { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .table-header { padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .table-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 10px 1rem; font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.6px; text-align: left; border-bottom: 1px solid var(--border); background: var(--bg3); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; cursor: pointer; }
+  tbody tr:hover { background: var(--bg3); }
+  tbody td { padding: 10px 1rem; font-size: 13px; color: var(--text); }
+  tbody td.muted { color: var(--text2); }
+  tbody td.profit { color: var(--green); font-weight: 600; }
+  tbody td.loss { color: var(--red); font-weight: 600; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-stream { background: rgba(29,233,182,0.15); color: var(--teal); }
+  .badge-prod { background: var(--blue-dim); color: var(--blue); }
+  .badge-edu { background: var(--purple-dim); color: var(--purple); }
+
+  /* Form */
+  .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.6px; }
+  .form-input, .form-select { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 9px 12px; color: var(--text); font-size: 13px; font-family: var(--font); outline: none; transition: border 0.2s; }
+  .form-input:focus, .form-select:focus { border-color: var(--green); }
+  .form-select option { background: var(--bg3); }
+  .btn { padding: 10px 20px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; font-family: var(--font); }
+  .btn-primary { background: var(--green); color: #000; }
+  .btn-primary:hover { background: var(--green2); }
+  .btn-secondary { background: var(--bg3); color: var(--text2); border: 1px solid var(--border2); }
+  .btn-secondary:hover { color: var(--text); border-color: var(--text2); }
+  .btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,82,82,0.3); }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+
+  /* Form card */
+  .form-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.5rem; }
+  .form-section-title { font-size: 14px; font-weight: 600; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px; }
+  .form-section-title span { font-size: 16px; }
+
+  /* Top apps */
+  .top-apps-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .app-rank-item { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; display: flex; align-items: center; gap: 12px; }
+  .rank-num { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .rank-1 { background: rgba(255,215,0,0.2); color: #ffd700; }
+  .rank-2 { background: rgba(192,192,192,0.2); color: #c0c0c0; }
+  .rank-3 { background: rgba(205,127,50,0.2); color: #cd7f32; }
+  .rank-other { background: var(--bg3); color: var(--text2); }
+  .app-info { flex: 1; }
+  .app-name { font-size: 13px; font-weight: 600; }
+  .app-cat { font-size: 11px; color: var(--text2); }
+  .app-stats { text-align: right; }
+  .app-revenue { font-size: 14px; font-weight: 700; color: var(--green); }
+  .app-profit { font-size: 11px; color: var(--text2); }
+  .progress-bar { height: 4px; background: var(--bg3); border-radius: 2px; margin-top: 6px; }
+  .progress-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--green), var(--teal)); }
+
+  /* Expense section */
+  .expense-cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .expense-cat { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .expense-cat-icon { font-size: 24px; margin-bottom: 8px; }
+  .expense-cat-name { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .expense-cat-total { font-size: 20px; font-weight: 700; color: var(--amber); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; margin-bottom: 1.5rem; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px; width: fit-content; }
+  .tab { padding: 7px 16px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--text2); transition: all 0.2s; }
+  .tab.active { background: var(--green); color: #000; }
+
+  /* Section grid */
+  .section-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 2rem; right: 2rem; background: var(--green); color: #000; padding: 12px 20px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+
+  /* Filter bar */
+  .filter-bar { display: flex; gap: 10px; margin-bottom: 1.25rem; align-items: center; flex-wrap: wrap; }
+  .filter-bar .form-input, .filter-bar .form-select { padding: 7px 12px; }
+
+  /* Period selector */
+  .period-sel { display: flex; gap: 4px; }
+  .period-btn { padding: 5px 12px; border-radius: var(--radius-sm); font-size: 12px; cursor: pointer; background: var(--bg3); color: var(--text2); border: 1px solid var(--border); transition: all 0.2s; }
+  .period-btn.active { background: var(--green-dim); color: var(--green); border-color: rgba(0,230,118,0.3); }
+
+  /* Backup section */
+  .backup-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+  .backup-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; }
+  .backup-icon { font-size: 32px; margin-bottom: 1rem; }
+  .backup-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .backup-desc { font-size: 12px; color: var(--text2); margin-bottom: 1.25rem; line-height: 1.6; }
+
+  /* Tag */
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; }
+  .tag-line { background: rgba(0,230,118,0.1); color: var(--green); }
+  .tag-fb { background: rgba(68,138,255,0.15); color: var(--blue); }
+  .tag-online { background: var(--purple-dim); color: var(--purple); }
+  .tag-other { background: var(--bg3); color: var(--text2); }
+  .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .summary-row:last-child { border-bottom: none; }
+  .summary-row .label { color: var(--text2); }
+  .summary-row .val { font-weight: 600; }
+
+  @media (max-width: 900px) {
+    .metrics-grid { grid-template-columns: repeat(2,1fr); }
+    .chart-grid { grid-template-columns: 1fr; }
+    .section-grid { grid-template-columns: 1fr; }
+    .top-apps-grid { grid-template-columns: 1fr; }
+    .expense-cats { grid-template-columns: repeat(2,1fr); }
+    .form-grid { grid-template-columns: repeat(2,1fr); }
+    .main { margin-left: 0; padding: 1rem; }
+    .sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-title">💎 AppPremium</div>
+    <div class="logo-sub">ระบบจัดการร้านขาย App</div>
+  </div>
+  <nav class="nav">
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">📊</span> แดชบอร์ด
+    </div>
+    <div class="nav-item" onclick="showPage('record')">
+      <span class="nav-icon">➕</span> บันทึกรายการ
+    </div>
+    <div class="nav-item" onclick="showPage('sales')">
+      <span class="nav-icon">📋</span> ประวัติการขาย
+    </div>
+    <div class="nav-item" onclick="showPage('apps')">
+      <span class="nav-icon">🏆</span> วิเคราะห์ App
+    </div>
+    <div class="nav-item" onclick="showPage('expenses')">
+      <span class="nav-icon">💸</span> ค่าใช้จ่าย
+    </div>
+    <div class="nav-item" onclick="showPage('costs')">
+      <span class="nav-icon">🗂️</span> ต้นทุน App
+    </div>
+    <div class="nav-item" onclick="showPage('backup')">
+      <span class="nav-icon">💾</span> Backup ข้อมูล
+    </div>
+  </nav>
+  <div style="padding:1rem 1.5rem; font-size:11px; color: var(--text2); border-top:1px solid var(--border);">
+    <div id="sidebar-date"></div>
+    <div id="sidebar-count" style="margin-top:4px;"></div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+<!-- ====== DASHBOARD ====== -->
+<div id="page-dashboard" class="page active">
+  <div class="page-title">แดชบอร์ด <span>ภาพรวมธุรกิจ</span></div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="setPeriod('today',this)">วันนี้</div>
+    <div class="tab" onclick="setPeriod('week',this)">สัปดาห์</div>
+    <div class="tab" onclick="setPeriod('month',this)">เดือนนี้</div>
+    <div class="tab" onclick="setPeriod('year',this)">ปีนี้</div>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric-card green">
+      <div class="metric-label">ยอดขายรวม</div>
+      <div class="metric-value green" id="m-revenue">฿0</div>
+      <div class="metric-sub" id="m-revenue-sub">0 รายการ</div>
+    </div>
+    <div class="metric-card blue">
+      <div class="metric-label">กำไรขั้นต้น</div>
+      <div class="metric-value blue" id="m-profit">฿0</div>
+      <div class="metric-sub" id="m-margin-sub">Margin 0%</div>
+    </div>
+    <div class="metric-card amber">
+      <div class="metric-label">ต้นทุนรวม</div>
+      <div class="metric-value amber" id="m-cost">฿0</div>
+      <div class="metric-sub" id="m-cost-sub">0 รายการ</div>
+    </div>
+    <div class="metric-card purple">
+      <div class="metric-label">ค่าใช้จ่ายอื่น</div>
+      <div class="metric-value purple" id="m-expense">฿0</div>
+      <div class="metric-sub">โดเมน / ธรรมเนียม / สต็อก</div>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="chart-title">📈 แนวโน้ม 14 วันล่าสุด — ยอดขาย vs กำไร</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="chart-trend" role="img" aria-label="กราฟแนวโน้ม 14 วันล่าสุด">แนวโน้มยอดขายและกำไร 14 วัน</canvas>
+      </div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">🍩 สัดส่วนยอดขายตาม App</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="chart-donut" role="img" aria-label="สัดส่วนยอดขายแต่ละ App">สัดส่วน App</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-box" style="margin-bottom:1.5rem;">
+    <div class="chart-title">📅 เปรียบเทียบ 6 เดือนล่าสุด — ยอดขาย / กำไร / ต้นทุน</div>
+    <div class="chart-wrap" style="height:240px;">
+      <canvas id="chart-6m" role="img" aria-label="เปรียบเทียบ 6 เดือน">6 เดือนล่าสุด</canvas>
+    </div>
+  </div>
+
+  <div class="section-grid">
+    <div class="chart-box">
+      <div class="chart-title">🏆 App ยอดนิยม (Top 5)</div>
+      <div id="top5-list"></div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">📊 ช่องทางการขาย</div>
+      <div class="chart-wrap" style="height:180px;">
+        <canvas id="chart-channel" role="img" aria-label="ช่องทางการขาย">ช่องทางการขาย</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== RECORD ====== -->
+<div id="page-record" class="page">
+  <div class="page-title">บันทึกรายการ <span>ขาย/รับ</span></div>
+
+  <div class="form-card">
+    <div class="form-section-title"><span>🛒</span> เพิ่มรายการขาย</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">วันที่</label>
+        <input type="date" class="form-input" id="f-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ชื่อ App / รายการ</label>
+        <input type="text" class="form-input" id="f-app" placeholder="เช่น Netflix Premium 4K" list="app-list">
+        <datalist id="app-list"></datalist>
+      </div>
+      <div class="form-group">
+        <label class="form-label">หมวดหมู่</label>
+        <select class="form-select" id="f-cat">
+          <option value="Streaming">Streaming</option>
+          <option value="Productivity">Productivity</option>
+          <option value="Education">Education</option>
+          <option value="Gaming">Gaming</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ช่องทางการขาย</label>
+        <select class="form-select" id="f-channel">
+          <option value="Line">Line</option>
+          <option value="Facebook">Facebook</option>
+          <option value="ออนไลน์">ออนไลน์</option>
+          <option value="หน้าร้าน">หน้าร้าน</option>
+          <option value="อื่นๆ">อื่นๆ</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">จำนวน (ชิ้น)</label>
+        <input type="number" class="form-input" id="f-qty" placeholder="1" min="1" oninput="calcPreview()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ราคาขาย/ชิ้น (฿)</label>
+        <input type="number" class="form-input" id="f-price" placeholder="0.00" step="0.01" oninput="calcPreview()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ต้นทุน/ชิ้น (฿)</label>
+        <input type="number" class="form-input" id="f-cost" placeholder="0.00" step="0.01" oninput="calcPreview()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หมายเหตุ / เลขใบเสร็จ</label>
+        <input type="text" class="form-input" id="f-note" placeholder="INV-XXXX">
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div style="background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius-sm); padding:1rem; margin-bottom:1rem; display:grid; grid-template-columns:repeat(4,1fr); gap:1rem;" id="preview-box">
+      <div><div class="metric-label">ยอดขายรวม</div><div style="font-size:18px;font-weight:700;color:var(--green)" id="prev-rev">฿0</div></div>
+      <div><div class="metric-label">ต้นทุนรวม</div><div style="font-size:18px;font-weight:700;color:var(--amber)" id="prev-cost">฿0</div></div>
+      <div><div class="metric-label">กำไรขั้นต้น</div><div style="font-size:18px;font-weight:700;color:var(--blue)" id="prev-profit">฿0</div></div>
+      <div><div class="metric-label">Margin</div><div style="font-size:18px;font-weight:700;color:var(--purple)" id="prev-margin">0%</div></div>
+    </div>
+
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-primary" onclick="addSale()">✅ บันทึกรายการ</button>
+      <button class="btn btn-secondary" onclick="clearForm()">🔄 ล้างฟอร์ม</button>
+    </div>
+  </div>
+
+  <!-- Recent entries -->
+  <div class="table-box">
+    <div class="table-header">
+      <div class="table-title">รายการล่าสุด (10 รายการ)</div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>วันที่</th><th>App</th><th>หมวด</th><th>ช่องทาง</th><th>จำนวน</th><th>ราคา/ชิ้น</th><th>ยอดขาย</th><th>กำไร</th><th>หมายเหตุ</th><th></th>
+        </tr></thead>
+        <tbody id="recent-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== SALES HISTORY ====== -->
+<div id="page-sales" class="page">
+  <div class="page-title">ประวัติ <span>การขายทั้งหมด</span></div>
+  <div class="filter-bar">
+    <input type="date" class="form-input" id="filter-from" style="width:140px;" placeholder="จาก">
+    <input type="date" class="form-input" id="filter-to" style="width:140px;" placeholder="ถึง">
+    <select class="form-select" id="filter-cat" style="width:160px;">
+      <option value="">ทุกหมวดหมู่</option>
+      <option value="Streaming">Streaming</option>
+      <option value="Productivity">Productivity</option>
+      <option value="Education">Education</option>
+      <option value="Gaming">Gaming</option>
+      <option value="Other">Other</option>
+    </select>
+    <input type="text" class="form-input" id="filter-search" style="width:200px;" placeholder="🔍 ค้นหา App...">
+    <button class="btn btn-secondary" onclick="filterSales()">กรอง</button>
+    <button class="btn btn-secondary" onclick="clearFilters()">ล้าง</button>
+    <button class="btn btn-secondary" onclick="exportCSV()" style="margin-left:auto;">⬇ Export CSV</button>
+  </div>
+  <div class="table-box">
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>#</th><th>วันที่</th><th>App</th><th>หมวด</th><th>ช่องทาง</th><th>จำนวน</th><th>ราคา/ชิ้น</th><th>ยอดขาย</th><th>ต้นทุนรวม</th><th>กำไร</th><th>Margin</th><th>หมายเหตุ</th><th></th>
+        </tr></thead>
+        <tbody id="all-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div style="margin-top:1rem; padding:1rem; background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius); display:flex; gap:2rem; flex-wrap:wrap;">
+    <div><span style="color:var(--text2);font-size:12px;">ยอดขายรวม: </span><span style="color:var(--green);font-weight:700;" id="ft-revenue">฿0</span></div>
+    <div><span style="color:var(--text2);font-size:12px;">กำไรรวม: </span><span style="color:var(--blue);font-weight:700;" id="ft-profit">฿0</span></div>
+    <div><span style="color:var(--text2);font-size:12px;">ต้นทุนรวม: </span><span style="color:var(--amber);font-weight:700;" id="ft-cost">฿0</span></div>
+    <div><span style="color:var(--text2);font-size:12px;">จำนวน: </span><span style="color:var(--text);font-weight:700;" id="ft-count">0 รายการ</span></div>
+  </div>
+</div>
+
+<!-- ====== APPS ANALYSIS ====== -->
+<div id="page-apps" class="page">
+  <div class="page-title">วิเคราะห์ <span>App ที่ขายดีที่สุด</span></div>
+  <div class="top-apps-grid" id="top-apps-grid"></div>
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="chart-title">💰 รายได้แต่ละ App</div>
+      <div class="chart-wrap" style="height:280px;">
+        <canvas id="chart-apps-rev" role="img" aria-label="รายได้แต่ละ App">รายได้ App</canvas>
+      </div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">📐 Margin % แต่ละ App</div>
+      <div class="chart-wrap" style="height:280px;">
+        <canvas id="chart-apps-margin" role="img" aria-label="Margin แต่ละ App">Margin App</canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== EXPENSES ====== -->
+<div id="page-expenses" class="page">
+  <div class="page-title">ค่าใช้จ่าย <span>ดำเนินงาน</span></div>
+  <div class="expense-cats" id="expense-cats"></div>
+  <div class="form-card">
+    <div class="form-section-title"><span>💸</span> เพิ่มค่าใช้จ่าย</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">วันที่</label>
+        <input type="date" class="form-input" id="ex-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ประเภท</label>
+        <select class="form-select" id="ex-type">
+          <option value="โดเมน">🌐 ค่าโดเมน</option>
+          <option value="ธรรมเนียมโอน">💳 ค่าธรรมเนียมโอน</option>
+          <option value="สต็อกสินค้า">📦 สต็อกสินค้า/บัญชี</option>
+          <option value="อินเทอร์เน็ต">📡 ค่าอินเทอร์เน็ต</option>
+          <option value="โฆษณา">📣 ค่าโฆษณา</option>
+          <option value="อุปกรณ์">🖥️ อุปกรณ์</option>
+          <option value="อื่นๆ">📝 อื่นๆ</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">รายละเอียด</label>
+        <input type="text" class="form-input" id="ex-desc" placeholder="รายละเอียด...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">จำนวนเงิน (฿)</label>
+        <input type="number" class="form-input" id="ex-amount" placeholder="0.00" step="0.01">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="addExpense()">✅ บันทึกค่าใช้จ่าย</button>
+  </div>
+  <div class="table-box">
+    <div class="table-header"><div class="table-title">รายการค่าใช้จ่ายทั้งหมด</div></div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>จำนวนเงิน</th><th></th></tr></thead>
+        <tbody id="expense-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== COSTS ====== -->
+<div id="page-costs" class="page">
+  <div class="page-title">ต้นทุน <span>แต่ละ App</span></div>
+  <div class="form-card">
+    <div class="form-section-title"><span>🗂️</span> เพิ่ม/แก้ไขต้นทุน App</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label">ชื่อ App</label>
+        <input type="text" class="form-input" id="c-app" placeholder="ชื่อ App">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หมวดหมู่</label>
+        <select class="form-select" id="c-cat">
+          <option value="Streaming">Streaming</option>
+          <option value="Productivity">Productivity</option>
+          <option value="Education">Education</option>
+          <option value="Gaming">Gaming</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ต้นทุน/ชิ้น (฿)</label>
+        <input type="number" class="form-input" id="c-cost" placeholder="0.00" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ราคาขายแนะนำ (฿)</label>
+        <input type="number" class="form-input" id="c-price" placeholder="0.00" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">จำนวนบัญชี (ชิ้น)</label>
+        <input type="number" class="form-input" id="c-qty" placeholder="1" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label">หมายเหตุ</label>
+        <input type="text" class="form-input" id="c-note" placeholder="มีใบเสร็จ...">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="addCost()">✅ บันทึก</button>
+  </div>
+  <div class="table-box">
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>ชื่อ App</th><th>หมวด</th><th>ต้นทุน/ชิ้น</th><th>ราคาขาย</th><th>Margin</th><th>จำนวนบัญชี</th><th>ต้นทุน/เดือน</th><th>ต้นทุน/ปี</th><th>หมายเหตุ</th><th></th></tr></thead>
+        <tbody id="costs-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== BACKUP ====== -->
+<div id="page-backup" class="page">
+  <div class="page-title">Backup <span>& กู้คืนข้อมูล</span></div>
+  <div class="backup-grid">
+    <div class="backup-card">
+      <div class="backup-icon">📤</div>
+      <div class="backup-title">Export / Backup ข้อมูล</div>
+      <div class="backup-desc">บันทึกข้อมูลทั้งหมดเป็นไฟล์ JSON สำหรับสำรองข้อมูล หรือ CSV สำหรับ Excel</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="backupJSON()">💾 Backup JSON</button>
+        <button class="btn btn-secondary" onclick="exportCSV()">📊 Export CSV</button>
+      </div>
+    </div>
+    <div class="backup-card">
+      <div class="backup-icon">📥</div>
+      <div class="backup-title">Import / กู้คืนข้อมูล</div>
+      <div class="backup-desc">นำไฟล์ Backup JSON กลับมาใช้งาน ข้อมูลปัจจุบันจะถูกแทนที่</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <label class="btn btn-secondary" style="cursor:pointer;margin:0;">
+          📂 เลือกไฟล์ Backup
+          <input type="file" accept=".json" onchange="importJSON(this)" style="display:none;">
+        </label>
+      </div>
+    </div>
+    <div class="backup-card">
+      <div class="backup-icon">📊</div>
+      <div class="backup-title">สรุปข้อมูลปัจจุบัน</div>
+      <div class="backup-desc">ข้อมูลที่จัดเก็บอยู่ในระบบตอนนี้</div>
+      <div id="data-summary"></div>
+    </div>
+    <div class="backup-card" style="border-color:rgba(255,82,82,0.3);">
+      <div class="backup-icon">🔄</div>
+      <div class="backup-title" style="color:var(--red);">Backup & รีเซ็ตข้อมูล</div>
+      <div class="backup-desc">ระบบจะ <strong style="color:var(--green);">ดาวน์โหลด Backup JSON อัตโนมัติ</strong> ก่อน แล้วค่อยล้างข้อมูลทั้งหมดในเว็บ ปลอดภัย 100%</div>
+      <button class="btn btn-danger" onclick="backupAndReset()" style="width:100%;justify-content:center;display:flex;align-items:center;gap:8px;font-size:14px;padding:12px 20px;">
+        💾 Backup แล้วรีเซ็ตทั้งหมด
+      </button>
+      <div style="margin-top:10px;font-size:11px;color:var(--text2);line-height:1.6;">
+        ขั้นตอน: ดาวน์โหลด JSON → ล้างข้อมูลในเว็บ → เริ่มใหม่
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =========================================
+// DATA STORE
+// =========================================
+let DB = {
+  sales: [],
+  expenses: [],
+  costs: [],
+  version: 1
+};
+
+function saveDB() {
+  localStorage.setItem('apppremium_db', JSON.stringify(DB));
+}
+
+function loadDB() {
+  const raw = localStorage.getItem('apppremium_db');
+  if (raw) {
+    try { DB = JSON.parse(raw); } catch(e) {}
+  }
+  // Seed with Excel data if empty
+  if (!DB.sales || DB.sales.length === 0) {
+    DB.sales = getSeedSales();
+    DB.costs = getSeedCosts();
+    DB.expenses = getSeedExpenses();
+    saveDB();
+  }
+}
+
+function getSeedSales() {
+  return [
+    {id:1,date:'2025-01-05',app:'Netflix Premium 4K',cat:'Streaming',channel:'Line',qty:2,price:249,cost:95,note:'INV-0001'},
+    {id:2,date:'2025-01-05',app:'Spotify Premium',cat:'Streaming',channel:'Facebook',qty:3,price:79,cost:28,note:'INV-0002'},
+    {id:3,date:'2025-01-08',app:'Disney+ ครอบครัว',cat:'Streaming',channel:'ออนไลน์',qty:1,price:159,cost:55,note:'INV-0003'},
+    {id:4,date:'2025-01-10',app:'YouTube Premium',cat:'Streaming',channel:'Line',qty:4,price:189,cost:68,note:'INV-0004'},
+    {id:5,date:'2025-01-12',app:'Apple TV+',cat:'Streaming',channel:'Facebook',qty:2,price:99,cost:38,note:'INV-0005'},
+    {id:6,date:'2025-01-15',app:'Microsoft 365 Personal',cat:'Productivity',channel:'ออนไลน์',qty:1,price:269,cost:110,note:'INV-0006'},
+    {id:7,date:'2025-01-18',app:'Adobe Creative Cloud',cat:'Productivity',channel:'Line',qty:1,price:799,cost:320,note:'INV-0007'},
+    {id:8,date:'2025-01-20',app:'HBO Max',cat:'Streaming',channel:'Facebook',qty:2,price:199,cost:72,note:'INV-0008'},
+    {id:9,date:'2025-01-22',app:'Duolingo Plus',cat:'Education',channel:'ออนไลน์',qty:3,price:89,cost:30,note:'INV-0009'},
+    {id:10,date:'2025-01-25',app:'Canva Pro',cat:'Productivity',channel:'Line',qty:2,price:279,cost:105,note:'INV-0010'},
+    {id:11,date:'2025-02-02',app:'Netflix Premium 4K',cat:'Streaming',channel:'Line',qty:3,price:249,cost:95,note:'INV-0011'},
+    {id:12,date:'2025-02-05',app:'Spotify Premium',cat:'Streaming',channel:'Facebook',qty:5,price:79,cost:28,note:'INV-0012'},
+    {id:13,date:'2025-02-10',app:'YouTube Premium',cat:'Streaming',channel:'ออนไลน์',qty:2,price:189,cost:68,note:'INV-0013'},
+    {id:14,date:'2025-02-14',app:'Microsoft 365 Family',cat:'Productivity',channel:'Line',qty:1,price:399,cost:160,note:'INV-0014'},
+    {id:15,date:'2025-02-20',app:'Disney+ ครอบครัว',cat:'Streaming',channel:'Facebook',qty:2,price:159,cost:55,note:'INV-0015'},
+    {id:16,date:'2025-03-03',app:'Netflix Premium 4K',cat:'Streaming',channel:'Line',qty:2,price:249,cost:95,note:'INV-0016'},
+    {id:17,date:'2025-03-08',app:'Canva Pro',cat:'Productivity',channel:'ออนไลน์',qty:3,price:279,cost:105,note:'INV-0017'},
+    {id:18,date:'2025-03-12',app:'YouTube Premium',cat:'Streaming',channel:'Line',qty:2,price:189,cost:68,note:'INV-0018'},
+    {id:19,date:'2025-03-15',app:'Adobe Creative Cloud',cat:'Productivity',channel:'Facebook',qty:1,price:799,cost:320,note:'INV-0019'},
+    {id:20,date:'2025-03-20',app:'Duolingo Plus',cat:'Education',channel:'ออนไลน์',qty:2,price:89,cost:30,note:'INV-0020'},
+    {id:21,date:'2025-04-05',app:'Spotify Premium',cat:'Streaming',channel:'Line',qty:4,price:79,cost:28,note:'INV-0021'},
+    {id:22,date:'2025-04-10',app:'Netflix Premium 4K',cat:'Streaming',channel:'Facebook',qty:2,price:249,cost:95,note:'INV-0022'},
+    {id:23,date:'2025-04-15',app:'Microsoft 365 Personal',cat:'Productivity',channel:'ออนไลน์',qty:2,price:269,cost:110,note:'INV-0023'},
+    {id:24,date:'2025-04-20',app:'HBO Max',cat:'Streaming',channel:'Line',qty:1,price:199,cost:72,note:'INV-0024'},
+    {id:25,date:'2025-04-25',app:'Canva Pro',cat:'Productivity',channel:'Facebook',qty:2,price:279,cost:105,note:'INV-0025'},
+    {id:26,date:'2025-05-02',app:'Netflix Premium 4K',cat:'Streaming',channel:'Line',qty:3,price:249,cost:95,note:'INV-0026'},
+    {id:27,date:'2025-05-05',app:'YouTube Premium',cat:'Streaming',channel:'ออนไลน์',qty:3,price:189,cost:68,note:'INV-0027'},
+    {id:28,date:'2025-05-10',app:'Adobe Creative Cloud',cat:'Productivity',channel:'Line',qty:1,price:799,cost:320,note:'INV-0028'},
+    {id:29,date:'2025-05-15',app:'Spotify Premium',cat:'Streaming',channel:'Facebook',qty:4,price:79,cost:28,note:'INV-0029'},
+    {id:30,date:'2025-05-18',app:'Disney+ ครอบครัว',cat:'Streaming',channel:'Line',qty:2,price:159,cost:55,note:'INV-0030'},
+    {id:31,date:'2025-05-21',app:'Netflix Premium 4K',cat:'Streaming',channel:'Line',qty:2,price:249,cost:95,note:'INV-0031'},
+    {id:32,date:'2025-05-21',app:'Canva Pro',cat:'Productivity',channel:'ออนไลน์',qty:1,price:279,cost:105,note:'INV-0032'},
+  ];
+}
+
+function getSeedCosts() {
+  return [
+    {app:'Netflix Premium 4K',cat:'Streaming',cost:95,price:249,qty:1,note:'มีใบเสร็จ'},
+    {app:'Spotify Premium',cat:'Streaming',cost:28,price:79,qty:1,note:'มีใบเสร็จ'},
+    {app:'Disney+ ครอบครัว',cat:'Streaming',cost:55,price:159,qty:2,note:'มีใบเสร็จ'},
+    {app:'YouTube Premium',cat:'Streaming',cost:68,price:189,qty:3,note:'มีใบเสร็จ'},
+    {app:'Apple TV+',cat:'Streaming',cost:38,price:99,qty:1,note:'มีใบเสร็จ'},
+    {app:'HBO Max',cat:'Streaming',cost:72,price:199,qty:1,note:'มีใบเสร็จ'},
+    {app:'Microsoft 365 Personal',cat:'Productivity',cost:110,price:269,qty:1,note:'มีใบเสร็จ'},
+    {app:'Microsoft 365 Family',cat:'Productivity',cost:160,price:399,qty:1,note:'มีใบเสร็จ'},
+    {app:'Adobe Creative Cloud',cat:'Productivity',cost:320,price:799,qty:1,note:'มีใบเสร็จ'},
+    {app:'Canva Pro',cat:'Productivity',cost:105,price:279,qty:2,note:'มีใบเสร็จ'},
+    {app:'Duolingo Plus',cat:'Education',cost:30,price:89,qty:3,note:'มีใบเสร็จ'},
+  ];
+}
+
+function getSeedExpenses() {
+  return [
+    {id:1,date:'2025-01-15',type:'โดเมน',desc:'ต่ออายุโดเมน .com 1 ปี',amount:450},
+    {id:2,date:'2025-02-01',type:'ธรรมเนียมโอน',desc:'ค่าธรรมเนียม PromptPay',amount:25},
+    {id:3,date:'2025-03-10',type:'สต็อกสินค้า',desc:'ซื้อบัญชี Netflix เพิ่ม x5',amount:475},
+    {id:4,date:'2025-04-01',type:'อินเทอร์เน็ต',desc:'ค่าอินเทอร์เน็ต เมษายน',amount:599},
+    {id:5,date:'2025-05-01',type:'โฆษณา',desc:'Facebook Ads - พฤษภาคม',amount:300},
+  ];
+}
+
+// =========================================
+// NAVIGATION
+// =========================================
+let currentPeriod = 'today';
+let currentPage = 'dashboard';
+const chartInstances = {};
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  // also handle via nav click
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if(n.onclick && n.onclick.toString().includes("'"+name+"'")) n.classList.add('active');
+  });
+  currentPage = name;
+  renderPage(name);
+}
+
+function renderPage(name) {
+  if(name === 'dashboard') renderDashboard();
+  if(name === 'record') renderRecent();
+  if(name === 'sales') renderAllSales();
+  if(name === 'apps') renderApps();
+  if(name === 'expenses') renderExpenses();
+  if(name === 'costs') renderCosts();
+  if(name === 'backup') renderBackup();
+}
+
+// =========================================
+// PERIOD
+// =========================================
+function setPeriod(p, el) {
+  currentPeriod = p;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderDashboard();
+}
+
+function filterByPeriod(sales) {
+  const now = new Date();
+  const today = toDateStr(now);
+  return sales.filter(s => {
+    const d = new Date(s.date);
+    if(currentPeriod === 'today') return s.date === today;
+    if(currentPeriod === 'week') {
+      const diff = (now - d) / 86400000;
+      return diff >= 0 && diff < 7;
+    }
+    if(currentPeriod === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    if(currentPeriod === 'year') return d.getFullYear() === now.getFullYear();
+    return true;
+  });
+}
+
+function toDateStr(d) {
+  return d.toISOString().split('T')[0];
+}
+
+// =========================================
+// DASHBOARD
+// =========================================
+function renderDashboard() {
+  const filtered = filterByPeriod(DB.sales);
+  const rev = filtered.reduce((s,r) => s + r.price*r.qty, 0);
+  const cost = filtered.reduce((s,r) => s + r.cost*r.qty, 0);
+  const profit = rev - cost;
+  const margin = rev > 0 ? (profit/rev*100) : 0;
+  const count = filtered.length;
+
+  const exNow = new Date();
+  const exMonth = DB.expenses.filter(e => {
+    const d = new Date(e.date);
+    return d.getMonth() === exNow.getMonth() && d.getFullYear() === exNow.getFullYear();
+  }).reduce((s,e) => s + e.amount, 0);
+
+  document.getElementById('m-revenue').textContent = '฿' + fmt(rev);
+  document.getElementById('m-revenue-sub').textContent = count + ' รายการ';
+  document.getElementById('m-profit').textContent = '฿' + fmt(profit);
+  document.getElementById('m-margin-sub').textContent = 'Margin ' + margin.toFixed(1) + '%';
+  document.getElementById('m-cost').textContent = '฿' + fmt(cost);
+  document.getElementById('m-cost-sub').textContent = count + ' รายการ';
+  document.getElementById('m-expense').textContent = '฿' + fmt(exNow.getMonth() === exNow.getMonth() ? exMonth : 0);
+
+  renderTrendChart();
+  renderDonutChart();
+  render6mChart();
+  renderTop5();
+  renderChannelChart();
+}
+
+function renderTrendChart() {
+  const days = [];
+  const revs = [], profits = [];
+  const now = new Date();
+  for(let i = 13; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const ds = toDateStr(d);
+    days.push(ds.slice(5)); // MM-DD
+    const dayS = DB.sales.filter(s => s.date === ds);
+    const r = dayS.reduce((s,x) => s + x.price*x.qty, 0);
+    const c = dayS.reduce((s,x) => s + x.cost*x.qty, 0);
+    revs.push(r);
+    profits.push(r - c);
+  }
+  destroyChart('chart-trend');
+  chartInstances['chart-trend'] = new Chart(document.getElementById('chart-trend'), {
+    type: 'line',
+    data: {
+      labels: days,
+      datasets: [
+        { label: 'ยอดขาย', data: revs, borderColor: '#00e676', backgroundColor: 'rgba(0,230,118,0.08)', tension: 0.4, fill: true, pointRadius: 3, borderWidth: 2 },
+        { label: 'กำไร', data: profits, borderColor: '#448aff', backgroundColor: 'rgba(68,138,255,0.06)', tension: 0.4, fill: true, pointRadius: 3, borderWidth: 2, borderDash: [4,2] }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9999aa', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { ticks: { color: '#9999aa', font: { size: 10 }, callback: v => '฿'+fmt(v) }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+}
+
+function renderDonutChart() {
+  const appTotals = {};
+  DB.sales.forEach(s => {
+    if(!appTotals[s.app]) appTotals[s.app] = 0;
+    appTotals[s.app] += s.price * s.qty;
+  });
+  const sorted = Object.entries(appTotals).sort((a,b) => b[1]-a[1]).slice(0,6);
+  const colors = ['#00e676','#448aff','#e040fb','#ffab40','#1de9b6','#ff5252'];
+  destroyChart('chart-donut');
+  chartInstances['chart-donut'] = new Chart(document.getElementById('chart-donut'), {
+    type: 'doughnut',
+    data: {
+      labels: sorted.map(x => x[0]),
+      datasets: [{ data: sorted.map(x => x[1]), backgroundColor: colors, borderWidth: 2, borderColor: '#18181f' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#9999aa', font: { size: 10 }, boxWidth: 10, padding: 8 } } }
+    }
+  });
+}
+
+function render6mChart() {
+  const now = new Date();
+  const months = [], revs = [], profits = [], costs = [];
+  const mNames = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  for(let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(mNames[d.getMonth()]);
+    const ms = DB.sales.filter(s => {
+      const sd = new Date(s.date);
+      return sd.getMonth() === d.getMonth() && sd.getFullYear() === d.getFullYear();
+    });
+    const r = ms.reduce((s,x) => s + x.price*x.qty, 0);
+    const c = ms.reduce((s,x) => s + x.cost*x.qty, 0);
+    revs.push(r); costs.push(c); profits.push(r-c);
+  }
+  destroyChart('chart-6m');
+  chartInstances['chart-6m'] = new Chart(document.getElementById('chart-6m'), {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [
+        { label: 'ยอดขาย', data: revs, backgroundColor: 'rgba(0,230,118,0.7)', borderRadius: 4 },
+        { label: 'กำไร', data: profits, backgroundColor: 'rgba(68,138,255,0.7)', borderRadius: 4 },
+        { label: 'ต้นทุน', data: costs, backgroundColor: 'rgba(255,171,64,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#9999aa', font: { size: 11 }, boxWidth: 12, padding: 12 } } },
+      scales: {
+        x: { ticks: { color: '#9999aa' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#9999aa', callback: v => '฿'+fmt(v) }, grid: { color: 'rgba(255,255,255,0.04)' } }
+      }
+    }
+  });
+}
+
+function renderTop5() {
+  const appTotals = {};
+  DB.sales.forEach(s => {
+    if(!appTotals[s.app]) appTotals[s.app] = {rev:0,profit:0,qty:0,cat:s.cat};
+    appTotals[s.app].rev += s.price*s.qty;
+    appTotals[s.app].profit += (s.price-s.cost)*s.qty;
+    appTotals[s.app].qty += s.qty;
+  });
+  const sorted = Object.entries(appTotals).sort((a,b) => b[1].rev-a[1].rev).slice(0,5);
+  const maxRev = sorted[0] ? sorted[0][1].rev : 1;
+  const html = sorted.map((x,i) => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="font-size:14px;font-weight:700;color:${['#ffd700','#c0c0c0','#cd7f32','#9999aa','#9999aa'][i]};width:20px;">${i+1}</div>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:600;">${x[0]}</div>
+        <div class="progress-bar" style="margin-top:4px;"><div class="progress-fill" style="width:${Math.round(x[1].rev/maxRev*100)}%;"></div></div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:13px;font-weight:700;color:var(--green);">฿${fmt(x[1].rev)}</div>
+        <div style="font-size:11px;color:var(--text2);">กำไร ฿${fmt(x[1].profit)}</div>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('top5-list').innerHTML = html;
+}
+
+function renderChannelChart() {
+  const ch = {};
+  DB.sales.forEach(s => {
+    if(!ch[s.channel]) ch[s.channel] = 0;
+    ch[s.channel] += s.price * s.qty;
+  });
+  const entries = Object.entries(ch).sort((a,b) => b[1]-a[1]);
+  destroyChart('chart-channel');
+  chartInstances['chart-channel'] = new Chart(document.getElementById('chart-channel'), {
+    type: 'pie',
+    data: {
+      labels: entries.map(x => x[0]),
+      datasets: [{ data: entries.map(x => x[1]), backgroundColor: ['#00e676','#448aff','#e040fb','#ffab40','#1de9b6'], borderWidth: 2, borderColor: '#18181f' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#9999aa', font: { size: 10 }, boxWidth: 10 } } }
+    }
+  });
+}
+
+function destroyChart(id) {
+  if(chartInstances[id]) { chartInstances[id].destroy(); delete chartInstances[id]; }
+}
+
+// =========================================
+// RECORD FORM
+// =========================================
+function initForm() {
+  const today = toDateStr(new Date());
+  document.getElementById('f-date').value = today;
+  document.getElementById('ex-date').value = today;
+  updateAppDatalist();
+}
+
+function updateAppDatalist() {
+  const apps = [...new Set(DB.costs.map(c => c.app))];
+  document.getElementById('app-list').innerHTML = apps.map(a => `<option value="${a}">`).join('');
+}
+
+function calcPreview() {
+  const qty = parseFloat(document.getElementById('f-qty').value) || 0;
+  const price = parseFloat(document.getElementById('f-price').value) || 0;
+  const cost = parseFloat(document.getElementById('f-cost').value) || 0;
+  const rev = qty * price;
+  const c = qty * cost;
+  const profit = rev - c;
+  const margin = rev > 0 ? (profit/rev*100) : 0;
+  document.getElementById('prev-rev').textContent = '฿'+fmt(rev);
+  document.getElementById('prev-cost').textContent = '฿'+fmt(c);
+  document.getElementById('prev-profit').textContent = '฿'+fmt(profit);
+  document.getElementById('prev-margin').textContent = margin.toFixed(1)+'%';
+
+  // Auto-fill cost from costs DB
+  const appName = document.getElementById('f-app').value;
+  const costRec = DB.costs.find(c => c.app === appName);
+  if(costRec && !document.getElementById('f-cost').value) {
+    document.getElementById('f-cost').value = costRec.cost;
+  }
+}
+
+function addSale() {
+  const date = document.getElementById('f-date').value;
+  const app = document.getElementById('f-app').value.trim();
+  const cat = document.getElementById('f-cat').value;
+  const channel = document.getElementById('f-channel').value;
+  const qty = parseFloat(document.getElementById('f-qty').value);
+  const price = parseFloat(document.getElementById('f-price').value);
+  const cost = parseFloat(document.getElementById('f-cost').value) || 0;
+  const note = document.getElementById('f-note').value.trim();
+
+  if(!date || !app || !qty || !price) { showToast('⚠️ กรอกข้อมูลให้ครบ'); return; }
+
+  const id = Date.now();
+  DB.sales.push({id, date, app, cat, channel, qty, price, cost, note});
+  saveDB();
+  clearForm();
+  renderRecent();
+  showToast('✅ บันทึกรายการสำเร็จ');
+}
+
+function clearForm() {
+  document.getElementById('f-app').value = '';
+  document.getElementById('f-qty').value = '';
+  document.getElementById('f-price').value = '';
+  document.getElementById('f-cost').value = '';
+  document.getElementById('f-note').value = '';
+  calcPreview();
+}
+
+function deleteSale(id) {
+  if(!confirm('ลบรายการนี้?')) return;
+  DB.sales = DB.sales.filter(s => s.id !== id);
+  saveDB();
+  renderRecent();
+  renderAllSales();
+  showToast('🗑️ ลบรายการแล้ว');
+}
+
+function renderRecent() {
+  const recent = [...DB.sales].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,10);
+  document.getElementById('recent-tbody').innerHTML = recent.map(s => {
+    const profit = (s.price - s.cost) * s.qty;
+    return `<tr>
+      <td class="muted">${s.date}</td>
+      <td><strong>${s.app}</strong></td>
+      <td><span class="badge ${catBadge(s.cat)}">${s.cat}</span></td>
+      <td><span class="tag ${chanTag(s.channel)}">${s.channel}</span></td>
+      <td class="muted">${s.qty}</td>
+      <td class="muted">฿${fmt(s.price)}</td>
+      <td style="color:var(--green);font-weight:600;">฿${fmt(s.price*s.qty)}</td>
+      <td class="${profit>=0?'profit':'loss'}">฿${fmt(profit)}</td>
+      <td class="muted">${s.note||'-'}</td>
+      <td><button class="btn btn-danger" style="padding:4px 10px;font-size:11px;" onclick="deleteSale(${s.id})">ลบ</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--text2);padding:2rem;">ยังไม่มีรายการ</td></tr>';
+}
+
+// =========================================
+// ALL SALES
+// =========================================
+let filteredSales = null;
+
+function renderAllSales() {
+  const data = filteredSales !== null ? filteredSales : DB.sales;
+  const sorted = [...data].sort((a,b) => new Date(b.date)-new Date(a.date));
+  document.getElementById('all-tbody').innerHTML = sorted.map((s,i) => {
+    const rev = s.price * s.qty;
+    const cost = s.cost * s.qty;
+    const profit = rev - cost;
+    const margin = rev > 0 ? (profit/rev*100).toFixed(1) : 0;
+    return `<tr>
+      <td class="muted">${i+1}</td>
+      <td class="muted">${s.date}</td>
+      <td><strong>${s.app}</strong></td>
+      <td><span class="badge ${catBadge(s.cat)}">${s.cat}</span></td>
+      <td><span class="tag ${chanTag(s.channel)}">${s.channel}</span></td>
+      <td class="muted">${s.qty}</td>
+      <td class="muted">฿${fmt(s.price)}</td>
+      <td style="color:var(--green);font-weight:600;">฿${fmt(rev)}</td>
+      <td style="color:var(--amber);">฿${fmt(cost)}</td>
+      <td class="${profit>=0?'profit':'loss'}">฿${fmt(profit)}</td>
+      <td class="muted">${margin}%</td>
+      <td class="muted">${s.note||'-'}</td>
+      <td><button class="btn btn-danger" style="padding:4px 10px;font-size:11px;" onclick="deleteSale(${s.id})">ลบ</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="13" style="text-align:center;color:var(--text2);padding:2rem;">ไม่พบรายการ</td></tr>';
+
+  const totalRev = data.reduce((s,r) => s+r.price*r.qty, 0);
+  const totalProfit = data.reduce((s,r) => s+(r.price-r.cost)*r.qty, 0);
+  const totalCost = data.reduce((s,r) => s+r.cost*r.qty, 0);
+  document.getElementById('ft-revenue').textContent = '฿'+fmt(totalRev);
+  document.getElementById('ft-profit').textContent = '฿'+fmt(totalProfit);
+  document.getElementById('ft-cost').textContent = '฿'+fmt(totalCost);
+  document.getElementById('ft-count').textContent = data.length + ' รายการ';
+}
+
+function filterSales() {
+  const from = document.getElementById('filter-from').value;
+  const to = document.getElementById('filter-to').value;
+  const cat = document.getElementById('filter-cat').value;
+  const search = document.getElementById('filter-search').value.toLowerCase();
+  filteredSales = DB.sales.filter(s => {
+    if(from && s.date < from) return false;
+    if(to && s.date > to) return false;
+    if(cat && s.cat !== cat) return false;
+    if(search && !s.app.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  renderAllSales();
+}
+
+function clearFilters() {
+  filteredSales = null;
+  document.getElementById('filter-from').value = '';
+  document.getElementById('filter-to').value = '';
+  document.getElementById('filter-cat').value = '';
+  document.getElementById('filter-search').value = '';
+  renderAllSales();
+}
+
+function exportCSV() {
+  const data = filteredSales !== null ? filteredSales : DB.sales;
+  const rows = [['#','วันที่','App','หมวด','ช่องทาง','จำนวน','ราคา/ชิ้น','ยอดขาย','ต้นทุนรวม','กำไร','Margin%','หมายเหตุ']];
+  data.forEach((s,i) => {
+    const rev = s.price*s.qty, cost=s.cost*s.qty, profit=rev-cost, margin=rev>0?(profit/rev*100).toFixed(1):0;
+    rows.push([i+1,s.date,s.app,s.cat,s.channel,s.qty,s.price,rev,cost,profit,margin,s.note||'']);
+  });
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'AppPremium_Sales_'+toDateStr(new Date())+'.csv';
+  a.click();
+  showToast('⬇ Export CSV สำเร็จ');
+}
+
+// =========================================
+// APPS ANALYSIS
+// =========================================
+function renderApps() {
+  const appData = {};
+  DB.sales.forEach(s => {
+    if(!appData[s.app]) appData[s.app] = {rev:0,profit:0,cost:0,qty:0,cat:s.cat};
+    appData[s.app].rev += s.price*s.qty;
+    appData[s.app].cost += s.cost*s.qty;
+    appData[s.app].profit += (s.price-s.cost)*s.qty;
+    appData[s.app].qty += s.qty;
+  });
+  const sorted = Object.entries(appData).sort((a,b) => b[1].rev-a[1].rev);
+
+  // Top apps grid
+  const colors = ['#ffd700','#c0c0c0','#cd7f32','#9999aa','#9999aa','#9999aa'];
+  document.getElementById('top-apps-grid').innerHTML = sorted.slice(0,6).map((x,i) => {
+    const margin = x[1].rev > 0 ? (x[1].profit/x[1].rev*100).toFixed(1) : 0;
+    const maxRev = sorted[0][1].rev;
+    return `<div class="app-rank-item">
+      <div class="rank-num rank-${i<3?i+1:'other'}">${i+1}</div>
+      <div class="app-info">
+        <div class="app-name">${x[0]}</div>
+        <div class="app-cat">${x[1].cat} · ${x[1].qty} ชิ้น</div>
+        <div class="progress-bar" style="margin-top:6px;"><div class="progress-fill" style="width:${Math.round(x[1].rev/maxRev*100)}%;"></div></div>
+      </div>
+      <div class="app-stats">
+        <div class="app-revenue">฿${fmt(x[1].rev)}</div>
+        <div class="app-profit">กำไร ${margin}%</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Charts
+  const labels = sorted.slice(0,8).map(x => x[0].length > 12 ? x[0].slice(0,12)+'...' : x[0]);
+  const revs = sorted.slice(0,8).map(x => x[1].rev);
+  const margins = sorted.slice(0,8).map(x => x[1].rev>0 ? parseFloat((x[1].profit/x[1].rev*100).toFixed(1)) : 0);
+
+  destroyChart('chart-apps-rev');
+  chartInstances['chart-apps-rev'] = new Chart(document.getElementById('chart-apps-rev'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: 'รายได้', data: revs, backgroundColor: ['#00e676','#448aff','#e040fb','#ffab40','#1de9b6','#ff5252','#ff6e40','#ea80fc'], borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9999aa', callback: v => '฿'+fmt(v) }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#ccccdd', font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+
+  destroyChart('chart-apps-margin');
+  chartInstances['chart-apps-margin'] = new Chart(document.getElementById('chart-apps-margin'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: 'Margin %', data: margins, backgroundColor: margins.map(m => m>=60?'rgba(0,230,118,0.8)':m>=40?'rgba(68,138,255,0.8)':'rgba(255,171,64,0.8)'), borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9999aa', callback: v => v+'%' }, grid: { color: 'rgba(255,255,255,0.04)' }, max: 100 },
+        y: { ticks: { color: '#ccccdd', font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// =========================================
+// EXPENSES
+// =========================================
+function renderExpenses() {
+  const cats = {
+    'โดเมน': {icon:'🌐', total:0},
+    'ธรรมเนียมโอน': {icon:'💳', total:0},
+    'สต็อกสินค้า': {icon:'📦', total:0},
+    'อินเทอร์เน็ต': {icon:'📡', total:0},
+    'โฆษณา': {icon:'📣', total:0},
+    'อุปกรณ์': {icon:'🖥️', total:0},
+    'อื่นๆ': {icon:'📝', total:0}
+  };
+  DB.expenses.forEach(e => {
+    if(cats[e.type]) cats[e.type].total += e.amount;
+    else cats['อื่นๆ'].total += e.amount;
+  });
+  document.getElementById('expense-cats').innerHTML = Object.entries(cats).filter(x=>x[1].total>0).map(([name,data]) => `
+    <div class="expense-cat">
+      <div class="expense-cat-icon">${data.icon}</div>
+      <div class="expense-cat-name">${name}</div>
+      <div class="expense-cat-total">฿${fmt(data.total)}</div>
+    </div>
+  `).join('');
+
+  const sorted = [...DB.expenses].sort((a,b) => new Date(b.date)-new Date(a.date));
+  document.getElementById('expense-tbody').innerHTML = sorted.map(e => `
+    <tr>
+      <td class="muted">${e.date}</td>
+      <td>${e.type}</td>
+      <td>${e.desc}</td>
+      <td style="color:var(--amber);font-weight:600;">฿${fmt(e.amount)}</td>
+      <td><button class="btn btn-danger" style="padding:4px 10px;font-size:11px;" onclick="deleteExpense(${e.id})">ลบ</button></td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text2);padding:2rem;">ยังไม่มีค่าใช้จ่าย</td></tr>';
+}
+
+function addExpense() {
+  const date = document.getElementById('ex-date').value;
+  const type = document.getElementById('ex-type').value;
+  const desc = document.getElementById('ex-desc').value.trim();
+  const amount = parseFloat(document.getElementById('ex-amount').value);
+  if(!date || !amount) { showToast('⚠️ กรอกข้อมูลให้ครบ'); return; }
+  DB.expenses.push({id:Date.now(), date, type, desc, amount});
+  saveDB();
+  document.getElementById('ex-desc').value = '';
+  document.getElementById('ex-amount').value = '';
+  renderExpenses();
+  showToast('✅ บันทึกค่าใช้จ่ายสำเร็จ');
+}
+
+function deleteExpense(id) {
+  if(!confirm('ลบรายการนี้?')) return;
+  DB.expenses = DB.expenses.filter(e => e.id !== id);
+  saveDB();
+  renderExpenses();
+  showToast('🗑️ ลบแล้ว');
+}
+
+// =========================================
+// COSTS
+// =========================================
+function renderCosts() {
+  document.getElementById('costs-tbody').innerHTML = DB.costs.map((c,i) => {
+    const margin = c.price > 0 ? ((c.price-c.cost)/c.price*100).toFixed(1) : 0;
+    const monthly = c.cost * c.qty;
+    return `<tr>
+      <td><strong>${c.app}</strong></td>
+      <td><span class="badge ${catBadge(c.cat)}">${c.cat}</span></td>
+      <td style="color:var(--amber);">฿${fmt(c.cost)}</td>
+      <td style="color:var(--green);">฿${fmt(c.price)}</td>
+      <td style="color:var(--blue);">${margin}%</td>
+      <td class="muted">${c.qty}</td>
+      <td style="color:var(--amber);">฿${fmt(monthly)}</td>
+      <td style="color:var(--amber);">฿${fmt(monthly*12)}</td>
+      <td class="muted">${c.note||'-'}</td>
+      <td><button class="btn btn-danger" style="padding:4px 10px;font-size:11px;" onclick="deleteCost(${i})">ลบ</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="10" style="text-align:center;color:var(--text2);padding:2rem;">ยังไม่มีข้อมูลต้นทุน</td></tr>';
+  updateAppDatalist();
+}
+
+function addCost() {
+  const app = document.getElementById('c-app').value.trim();
+  const cat = document.getElementById('c-cat').value;
+  const cost = parseFloat(document.getElementById('c-cost').value) || 0;
+  const price = parseFloat(document.getElementById('c-price').value) || 0;
+  const qty = parseInt(document.getElementById('c-qty').value) || 1;
+  const note = document.getElementById('c-note').value.trim();
+  if(!app || !cost) { showToast('⚠️ กรอกชื่อ App และต้นทุน'); return; }
+  const existing = DB.costs.findIndex(c => c.app === app);
+  if(existing >= 0) DB.costs[existing] = {app, cat, cost, price, qty, note};
+  else DB.costs.push({app, cat, cost, price, qty, note});
+  saveDB();
+  document.getElementById('c-app').value = '';
+  document.getElementById('c-cost').value = '';
+  document.getElementById('c-price').value = '';
+  document.getElementById('c-qty').value = '';
+  document.getElementById('c-note').value = '';
+  renderCosts();
+  showToast('✅ บันทึกต้นทุนสำเร็จ');
+}
+
+function deleteCost(i) {
+  if(!confirm('ลบต้นทุนนี้?')) return;
+  DB.costs.splice(i, 1);
+  saveDB();
+  renderCosts();
+  showToast('🗑️ ลบแล้ว');
+}
+
+// =========================================
+// BACKUP
+// =========================================
+function renderBackup() {
+  const totalRev = DB.sales.reduce((s,r) => s+r.price*r.qty, 0);
+  const totalProfit = DB.sales.reduce((s,r) => s+(r.price-r.cost)*r.qty, 0);
+  const totalEx = DB.expenses.reduce((s,e) => s+e.amount, 0);
+  document.getElementById('data-summary').innerHTML = `
+    <div class="summary-row"><span class="label">รายการขาย</span><span class="val" style="color:var(--green);">${DB.sales.length} รายการ</span></div>
+    <div class="summary-row"><span class="label">ยอดขายรวม</span><span class="val" style="color:var(--green);">฿${fmt(totalRev)}</span></div>
+    <div class="summary-row"><span class="label">กำไรรวม</span><span class="val" style="color:var(--blue);">฿${fmt(totalProfit)}</span></div>
+    <div class="summary-row"><span class="label">ต้นทุน App</span><span class="val" style="color:var(--amber);">${DB.costs.length} รายการ</span></div>
+    <div class="summary-row"><span class="label">ค่าใช้จ่ายรวม</span><span class="val" style="color:var(--amber);">฿${fmt(totalEx)}</span></div>
+    <div class="summary-row"><span class="label">อัพเดทล่าสุด</span><span class="val" style="color:var(--text2);">${new Date().toLocaleString('th-TH')}</span></div>
+  `;
+}
+
+function backupJSON() {
+  const data = JSON.stringify(DB, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'AppPremium_Backup_'+toDateStr(new Date())+'.json';
+  a.click();
+  showToast('💾 Backup JSON สำเร็จ');
+}
+
+function importJSON(input) {
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if(data.sales !== undefined) {
+        DB = data;
+        saveDB();
+        renderBackup();
+        showToast('✅ Import ข้อมูลสำเร็จ! ' + DB.sales.length + ' รายการ');
+      } else { showToast('⚠️ ไฟล์ไม่ถูกต้อง'); }
+    } catch { showToast('⚠️ ไม่สามารถอ่านไฟล์ได้'); }
+  };
+  reader.readAsText(file);
+}
+
+function clearAllData() {
+  if(!confirm('⚠️ ล้างข้อมูลทั้งหมด?\nโปรด Backup ก่อนดำเนินการ\nกด OK เพื่อยืนยัน')) return;
+  DB = {sales:[], expenses:[], costs:[], version:1};
+  saveDB();
+  renderBackup();
+  showToast('🗑️ ล้างข้อมูลแล้ว');
+}
+
+function backupAndReset() {
+  if(!confirm('💾 ระบบจะ Backup ข้อมูลทั้งหมดก่อน\nแล้วรีเซ็ตเว็บให้ว่างเปล่า\n\nกด OK เพื่อดำเนินการ')) return;
+  const data = JSON.stringify(DB, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'AppPremium_Backup_Before_Reset_' + toDateStr(new Date()) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => {
+    DB = {sales:[], expenses:[], costs:[], version:1};
+    saveDB();
+    renderBackup();
+    updateSidebarDate();
+    showToast('✅ Backup สำเร็จ & รีเซ็ตข้อมูลแล้ว');
+  }, 800);
+}
+
+// =========================================
+// UTILS
+// =========================================
+function fmt(n) {
+  return Math.round(n).toLocaleString('th-TH');
+}
+
+function catBadge(cat) {
+  if(cat === 'Streaming') return 'badge-stream';
+  if(cat === 'Productivity') return 'badge-prod';
+  if(cat === 'Education') return 'badge-edu';
+  return 'badge-prod';
+}
+
+function chanTag(ch) {
+  if(ch === 'Line') return 'tag-line';
+  if(ch === 'Facebook') return 'tag-fb';
+  if(ch === 'ออนไลน์') return 'tag-online';
+  return 'tag-other';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Sidebar date
+function updateSidebarDate() {
+  const now = new Date();
+  document.getElementById('sidebar-date').textContent = now.toLocaleDateString('th-TH', {weekday:'short', year:'numeric', month:'short', day:'numeric'});
+  document.getElementById('sidebar-count').textContent = DB.sales.length + ' รายการทั้งหมด';
+}
+
+// =========================================
+// INIT
+// =========================================
+window.onload = () => {
+  loadDB();
+  initForm();
+  updateSidebarDate();
+  renderDashboard();
+  renderRecent();
+};
+</script>
+</body>
+</html>
